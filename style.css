@@ -761,9 +761,4 @@ button { cursor: pointer; }
         transition: none;
     }
 }
-.section, section, .reveal, [class*="fade"] {
-  opacity: 1 !important;
-  visibility: visible !important;
-  transform: none !important;
-}
 
