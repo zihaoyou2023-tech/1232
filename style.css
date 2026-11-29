@@ -52,7 +52,7 @@ button { cursor: pointer; }
 .hero-content h1 { font-size: clamp(42px,7vw,76px); letter-spacing: 8px; margin: 18px 0; font-weight: 800; }
 .hero-content p { font-size: 19px; margin-bottom: 15px; letter-spacing: 2px; }
 .hero-content .btn { margin-top: 25px; }
-@keyframes fadeUp { from { opacity: 1; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
 
 /* 共用按鈕與區塊 */
 .btn {
@@ -734,10 +734,8 @@ button { cursor: pointer; }
 /* 一般頁面內容進入視野後漸顯；Map3D 所在的 .city-map-section 刻意不在觀察目標內。 */
 .scroll-reveal {
     opacity: 0;
-    transform: translateY(24px);
-    transition:
-        opacity .7s ease-out var(--reveal-delay, 0ms),
-        transform .7s ease-out var(--reveal-delay, 0ms);
+    transform: translateY(28px);
+    transition: opacity 0.75s ease-out, transform 0.75s ease-out;
 }
 .scroll-reveal.is-visible { opacity: 1; transform: translateY(0); }
 .menu-card.scroll-reveal.is-visible:hover { transform: translateY(-8px); }
@@ -755,10 +753,4 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
     .hero-content { animation: none; }
     .hero-slide, .hero-arrow, .hero-dot { transition: none; }
-    .scroll-reveal {
-        opacity: 1;
-        transform: none;
-        transition: none;
-    }
 }
-

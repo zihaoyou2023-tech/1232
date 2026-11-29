@@ -151,15 +151,7 @@ function observeScrollTargets() {
     'main.page-scroll-content .info-card'
   ].join(', '))
 
-  document.querySelectorAll('main.page-scroll-content .menu-card, main.page-scroll-content .info-card')
-    .forEach((card, index) => card.style.setProperty('--reveal-delay', `${(index % 6) * 55}ms`))
-
   targets.forEach(target => target.classList.add('scroll-reveal'))
-
-  if (!('IntersectionObserver' in window)) {
-    targets.forEach(target => target.classList.add('is-visible'))
-    return
-  }
 
   if (!scrollRevealObserver) {
     scrollRevealObserver = new IntersectionObserver((entries, observer) => {
@@ -168,12 +160,14 @@ function observeScrollTargets() {
         entry.target.classList.add('is-visible')
         observer.unobserve(entry.target)
       })
-    }, { threshold: 0.15 })
+    }, {
+      threshold: 0.05,
+      rootMargin: '0px 0px -20px 0px'
+    })
   }
 
   targets.forEach(target => {
-    if (target.classList.contains('is-visible') || target.dataset.scrollRevealObserved === 'true') return
-    target.dataset.scrollRevealObserved = 'true'
+    if (target.classList.contains('is-visible')) return
     scrollRevealObserver.observe(target)
   })
 }
