@@ -1,6 +1,6 @@
 
 <template>
-  <section class="holiday-container">
+  <section id="holiday-checker" class="holiday-container">
     <h2>🎉 今天放不放假？</h2>
 
     <div class="today-card">

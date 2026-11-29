@@ -1,4 +1,3 @@
-
 {
   "name": "happy-food-restaurant",
   "version": "1.0.0",
@@ -10,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "three": "^0.180.0",
     "vue": "^3.5.0"
   },
   "devDependencies": {

@@ -1,10 +1,11 @@
 
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 
 import MenuCard from './components/MenuCard.vue'
 import InfoCard from './components/InfoCard.vue'
 import SectionLayout from './components/SectionLayout.vue'
+import Map3D from './components/Map3D.vue'
 import HolidayChecker from './components/HolidayChecker.vue'
 
 // =====================================
@@ -12,42 +13,189 @@ import HolidayChecker from './components/HolidayChecker.vue'
 // =====================================
 const menuItems = [
   {
-    title: '義式披薩',
-    content: '香濃起司搭配新鮮配料。',
-    price: 250,
+    title: '義式披薩', category: '主餐', content: '香濃起司搭配新鮮配料。', price: 250,
     image: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=800&q=80'
   },
   {
-    title: '日式拉麵',
-    content: '濃郁湯頭搭配彈牙麵條。',
-    price: 180,
+    title: '日式拉麵', category: '主餐', content: '濃郁湯頭搭配彈牙麵條。', price: 180,
     image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=800&q=80'
   },
   {
-    title: '健康沙拉',
-    content: '新鮮蔬菜搭配特製醬汁。',
-    price: 150,
+    title: '健康沙拉', category: '主餐', content: '新鮮蔬菜搭配特製醬汁。', price: 150,
     image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80'
   },
   {
-    title: '經典漢堡',
-    content: '多汁肉排搭配新鮮生菜。',
-    price: 160,
+    title: '經典漢堡', category: '主餐', content: '多汁肉排搭配新鮮生菜。', price: 160,
     image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80'
   },
   {
-    title: '義大利麵',
-    content: '濃郁醬汁與香氣十足的麵條。',
-    price: 200,
+    title: '義大利麵', category: '主餐', content: '濃郁醬汁與香氣十足的麵條。', price: 200,
     image: 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=800&q=80'
   },
   {
-    title: '甜甜圈',
-    content: '香甜鬆軟，為用餐畫下完美句點。',
-    price: 80,
+    title: '香煎雞腿排', category: '主餐', content: '外皮金黃酥香，肉質鮮嫩多汁。', price: 220,
+    image: 'https://images.unsplash.com/photo-1532550907401-a500c9a57435?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '手作檸檬氣泡飲', category: '飲料', content: '清新檸檬搭配沁涼氣泡，酸甜爽口。', price: 90,
+    image: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '蜜桃冰茶', category: '飲料', content: '果香蜜桃與茶韻交融，清爽解膩。', price: 85,
+    image: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '冰拿鐵', category: '飲料', content: '濃醇咖啡與鮮乳的經典比例。', price: 110,
+    image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '抹茶歐蕾', category: '飲料', content: '香氣濃郁的抹茶，與奶香溫柔交會。', price: 120,
+    image: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '草莓鮮奶昔', category: '飲料', content: '草莓與鮮奶打成綿密冰沙。', price: 130,
+    image: 'https://images.unsplash.com/photo-1579954115545-a95591f28bfc?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '經典草莓蛋糕', category: '蛋糕', content: '鬆軟海綿蛋糕夾入鮮奶油與草莓。', price: 150,
+    image: 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '濃郁巧克力蛋糕', category: '蛋糕', content: '可可香氣濃厚，口感柔滑細緻。', price: 140,
+    image: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '焦糖起司蛋糕', category: '蛋糕', content: '綿密起司搭配微苦焦糖香。', price: 145,
+    image: 'https://images.unsplash.com/photo-1524351199678-941a58a3df50?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '藍莓乳酪蛋糕', category: '蛋糕', content: '酸甜藍莓果香，襯托濃醇乳酪。', price: 155,
+    image: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '甜甜圈', category: '甜點', content: '香甜鬆軟，為用餐畫下完美句點。', price: 80,
     image: 'https://images.unsplash.com/photo-1551024506-0bccd828d307?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '焦糖布丁', category: '甜點', content: '滑嫩雞蛋布丁，淋上手熬焦糖。', price: 75,
+    image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '香草冰淇淋', category: '甜點', content: '香草籽風味的綿密冰淇淋。', price: 70,
+    image: 'https://images.unsplash.com/photo-1501446529957-6226bd447c46?auto=format&fit=crop&w=800&q=80'
+  },
+  {
+    title: '法式可麗露', category: '甜點', content: '外層微脆焦香，內裡柔軟帶有香草氣息。', price: 85,
+    image: 'https://images.unsplash.com/photo-1623334044303-241021148842?auto=format&fit=crop&w=800&q=80'
   }
 ]
+
+
+const menuCategories = ['全部', '主餐', '飲料', '蛋糕', '甜點']
+const selectedCategory = ref('全部')
+const filteredMenuItems = computed(() =>
+  selectedCategory.value === '全部'
+    ? menuItems
+    : menuItems.filter(item => item.category === selectedCategory.value)
+)
+
+const heroSlides = [
+  { src: `${import.meta.env.BASE_URL}images/hero-steak.webp`, alt: '香煎牛排與配菜' },
+  { src: `${import.meta.env.BASE_URL}images/hero-pasta.webp`, alt: '新鮮義大利麵料理' },
+  { src: `${import.meta.env.BASE_URL}images/hero-interior.webp`, alt: '溫暖明亮的餐廳座位區' }
+]
+const activeHeroSlide = ref(0)
+let heroAutoplayTimer = null
+let heroAutoplayPaused = false
+let scrollRevealObserver = null
+
+function stopHeroAutoplay() {
+  if (heroAutoplayTimer !== null) {
+    window.clearInterval(heroAutoplayTimer)
+    heroAutoplayTimer = null
+  }
+}
+
+function startHeroAutoplay() {
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  if (heroAutoplayTimer !== null || heroAutoplayPaused || reduceMotion) return
+
+  heroAutoplayTimer = window.setInterval(() => {
+    activeHeroSlide.value = (activeHeroSlide.value + 1) % heroSlides.length
+  }, 4000)
+}
+
+function showHeroSlide(index) {
+  activeHeroSlide.value = (index + heroSlides.length) % heroSlides.length
+  if (!heroAutoplayPaused) {
+    stopHeroAutoplay()
+    startHeroAutoplay()
+  }
+}
+
+function pauseHeroAutoplay() {
+  heroAutoplayPaused = true
+  stopHeroAutoplay()
+}
+
+function resumeHeroAutoplay() {
+  heroAutoplayPaused = false
+  startHeroAutoplay()
+}
+
+function observeScrollTargets() {
+  const targets = document.querySelectorAll([
+    'main.page-scroll-content > section:not(#home):not(.city-map-section)',
+    'main.page-scroll-content #ai-assistant',
+    'main.page-scroll-content .menu-card',
+    'main.page-scroll-content .info-card'
+  ].join(', '))
+
+  document.querySelectorAll('main.page-scroll-content .menu-card, main.page-scroll-content .info-card')
+    .forEach((card, index) => card.style.setProperty('--reveal-delay', `${(index % 6) * 55}ms`))
+
+  targets.forEach(target => target.classList.add('scroll-reveal'))
+
+  if (!('IntersectionObserver' in window)) {
+    targets.forEach(target => target.classList.add('is-visible'))
+    return
+  }
+
+  if (!scrollRevealObserver) {
+    scrollRevealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return
+        entry.target.classList.add('is-visible')
+        observer.unobserve(entry.target)
+      })
+    }, { threshold: 0.15 })
+  }
+
+  targets.forEach(target => {
+    if (target.classList.contains('is-visible') || target.dataset.scrollRevealObserved === 'true') return
+    target.dataset.scrollRevealObserved = 'true'
+    scrollRevealObserver.observe(target)
+  })
+}
+
+async function selectMenuCategory(category) {
+  if (selectedCategory.value === category) return
+  selectedCategory.value = category
+  await nextTick()
+  observeScrollTargets()
+}
+
+onMounted(async () => {
+  await nextTick()
+  observeScrollTargets()
+  startHeroAutoplay()
+})
+
+onBeforeUnmount(() => {
+  stopHeroAutoplay()
+  scrollRevealObserver?.disconnect()
+  scrollRevealObserver = null
+})
 
 // =====================================
 // 2. 原本的三筆營業資訊
@@ -423,6 +571,8 @@ async function sendAIMessage() {
       <nav>
         <a href="#home">首頁</a>
         <a href="#about">關於我們</a>
+        <a href="#holiday-checker">今天放不放假</a>
+        <a href="#restaurant-world">3D 餐廳世界</a>
         <a href="#menu">美味菜單</a>
         <a href="#cart">購物車</a>
         <a href="#info">營業資訊</a>
@@ -430,9 +580,57 @@ async function sendAIMessage() {
       </nav>
     </header>
 
-    <main>
+    <main class="page-scroll-content">
       <!-- 首頁 -->
-      <section id="home" class="hero">
+      <section
+        id="home"
+        class="hero"
+        @mouseenter="pauseHeroAutoplay"
+        @mouseleave="resumeHeroAutoplay"
+      >
+        <div class="hero-slides" aria-hidden="true">
+          <img
+            v-for="(slide, index) in heroSlides"
+            :key="slide.src"
+            class="hero-slide"
+            :class="{ 'is-active': activeHeroSlide === index }"
+            :src="slide.src"
+            alt=""
+            :fetchpriority="index === 0 ? 'high' : 'auto'"
+            :loading="index === 0 ? 'eager' : 'lazy'"
+            decoding="async"
+          >
+        </div>
+
+        <button
+          type="button"
+          class="hero-arrow hero-arrow-prev"
+          aria-label="上一張首頁圖片"
+          @click="showHeroSlide(activeHeroSlide - 1)"
+        >
+          <span aria-hidden="true">‹</span>
+        </button>
+        <button
+          type="button"
+          class="hero-arrow hero-arrow-next"
+          aria-label="下一張首頁圖片"
+          @click="showHeroSlide(activeHeroSlide + 1)"
+        >
+          <span aria-hidden="true">›</span>
+        </button>
+        <div class="hero-pagination" role="group" aria-label="首頁圖片切換">
+          <button
+            v-for="(slide, index) in heroSlides"
+            :key="slide.src"
+            type="button"
+            class="hero-dot"
+            :class="{ active: activeHeroSlide === index }"
+            :aria-label="`切換到第 ${index + 1} 張首頁圖片`"
+            :aria-pressed="activeHeroSlide === index"
+            @click="showHeroSlide(index)"
+          ></button>
+        </div>
+
         <div class="hero-content">
           <p>用美食，收藏生活中的幸福</p>
 
@@ -446,6 +644,8 @@ async function sendAIMessage() {
         </div>
       </section>
 
+      <!-- 今天放不放假 -->
+      <HolidayChecker />
       <!-- 關於我們 -->
       <SectionLayout
         section-id="about"
@@ -455,17 +655,41 @@ async function sendAIMessage() {
         <p>{{ aboutText }}</p>
       </SectionLayout>
 
+      <!-- 幸福食光餐廳中心式 3D 主題場景 -->
+      <Map3D :menu="menuItems" />
+
       <!-- 美味菜單 -->
       <SectionLayout
         section-id="menu"
         title="美味菜單"
         content="挑選喜歡的餐點，加入購物車吧！"
       >
+        <div class="menu-category-bar" role="tablist" aria-label="菜單分類">
+          <button
+            v-for="category in menuCategories"
+            :key="category"
+            type="button"
+            class="menu-category-button"
+            :class="{ active: selectedCategory === category }"
+            role="tab"
+            :aria-selected="selectedCategory === category"
+            @click="selectMenuCategory(category)"
+          >
+            {{ category }}
+            <span class="menu-category-count">
+              {{ category === '全部' ? menuItems.length : menuItems.filter(item => item.category === category).length }}
+            </span>
+          </button>
+        </div>
+        <p class="menu-results" aria-live="polite">
+          {{ selectedCategory === '全部' ? '完整菜單' : selectedCategory }}・共 {{ filteredMenuItems.length }} 項
+        </p>
         <div class="menu-container">
           <MenuCard
-            v-for="item in menuItems"
+            v-for="item in filteredMenuItems"
             :key="item.title"
             :title="item.title"
+            :category="item.category"
             :content="item.content"
             :image="item.image"
             :price="item.price"
@@ -557,12 +781,9 @@ async function sendAIMessage() {
           />
         </div>
       </SectionLayout>
+      
 
       <!-- 聯絡我們 -->
-      <!-- 今天放不放假 -->
-<section id="holiday">
-  <HolidayChecker />
-</section>
       <SectionLayout
         section-id="contact"
         extra-class="contact-section"

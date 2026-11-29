@@ -9,6 +9,10 @@ defineProps({
     type: String,
     required: true
   },
+  category: {
+    type: String,
+    default: ''
+  },
   image: {
     type: String,
     default: ''
@@ -20,18 +24,30 @@ defineProps({
 })
 
 const emit = defineEmits(['add-to-cart'])
+const fallbackImage = `${import.meta.env.BASE_URL}images/hero-steak.webp`
+
+function handleImageError(event) {
+  const image = event.currentTarget
+  if (image.dataset.fallbackApplied === 'true') return
+  image.dataset.fallbackApplied = 'true'
+  image.src = fallbackImage
+}
 </script>
 
 <template>
   <div class="menu-card">
-    <img
-      v-if="image"
-      :src="image"
-      :alt="title"
-      loading="lazy"
-    >
+    <div class="menu-card-image">
+      <img
+        :src="image || fallbackImage"
+        :alt="`${title}餐點照片`"
+        loading="lazy"
+        decoding="async"
+        @error="handleImageError"
+      >
+    </div>
 
     <div class="menu-content">
+      <span v-if="category" class="menu-card-category">{{ category }}</span>
       <h3>{{ title }}</h3>
       <p>{{ content }}</p>
 
