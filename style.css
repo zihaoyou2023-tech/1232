@@ -52,7 +52,7 @@ button { cursor: pointer; }
 .hero-content h1 { font-size: clamp(42px,7vw,76px); letter-spacing: 8px; margin: 18px 0; font-weight: 800; }
 .hero-content p { font-size: 19px; margin-bottom: 15px; letter-spacing: 2px; }
 .hero-content .btn { margin-top: 25px; }
-@keyframes fadeUp { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeUp { from { opacity: 1; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
 
 /* 共用按鈕與區塊 */
 .btn {
