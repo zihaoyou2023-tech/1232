@@ -7,6 +7,7 @@ import InfoCard from './components/InfoCard.vue'
 import SectionLayout from './components/SectionLayout.vue'
 import Map3D from './components/Map3D.vue'
 import HolidayChecker from './components/HolidayChecker.vue'
+import LocationPanel from './components/LocationPanel.vue'
 
 // =====================================
 // 1. 原本的六道餐點
@@ -93,11 +94,38 @@ const menuItems = [
 
 const menuCategories = ['全部', '主餐', '飲料', '蛋糕', '甜點']
 const selectedCategory = ref('全部')
-const filteredMenuItems = computed(() =>
-  selectedCategory.value === '全部'
-    ? menuItems
-    : menuItems.filter(item => item.category === selectedCategory.value)
-)
+const menuSearch = ref('')
+const menuMaxPrice = ref('')
+const filteredMenuItems = computed(() => {
+  const keyword = menuSearch.value.trim().toLowerCase()
+  const maxPrice = Number(menuMaxPrice.value)
+  return menuItems.filter(item => {
+    const matchesCategory =
+      selectedCategory.value === '全部' || item.category === selectedCategory.value
+    const matchesKeyword = !keyword ||
+      `${item.title} ${item.category} ${item.content}`.toLowerCase().includes(keyword)
+    const matchesPrice = !menuMaxPrice.value || item.price <= maxPrice
+    return matchesCategory && matchesKeyword && matchesPrice
+  })
+})
+
+function clearMenuFilters() {
+  menuSearch.value = ''
+  menuMaxPrice.value = ''
+  selectedCategory.value = '全部'
+}
+
+// 依網站已公布的營業時間判斷；特殊節日異動仍以店家公告為準。
+const businessStatus = computed(() => {
+  const now = new Date()
+  const day = now.getDay()
+  const minutes = now.getHours() * 60 + now.getMinutes()
+  if (day === 1) return '今天星期一公休'
+  if (minutes < 11 * 60) return '今天 11:00 開始營業'
+  if (minutes <= 20 * 60 + 30) return '目前營業中・最後點餐 20:30'
+  if (minutes <= 21 * 60) return '目前營業中・已過最後點餐時間'
+  return '今天已結束營業'
+})
 
 const heroSlides = [
   { src: `${import.meta.env.BASE_URL}images/hero-steak.webp`, alt: '香煎牛排與配菜' },
@@ -150,6 +178,12 @@ function observeScrollTargets() {
     'main.page-scroll-content .menu-card',
     'main.page-scroll-content .info-card'
   ].join(', '))
+
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  if (reduceMotion || !('IntersectionObserver' in window)) {
+    targets.forEach(target => target.classList.add('is-visible'))
+    return
+  }
 
   targets.forEach(target => target.classList.add('scroll-reveal'))
 
@@ -224,6 +258,16 @@ const totalPrice = computed(() =>
     0
   )
 )
+const cartCount = computed(() =>
+  cart.value.reduce((sum, item) => sum + item.quantity, 0)
+)
+
+const orderName = ref('')
+const orderPhone = ref('')
+const orderMethod = ref('')
+const orderTime = ref('')
+const orderNote = ref('')
+const orderSummary = ref(null)
 
 function formatPrice(value) {
   return `NT$ ${value.toLocaleString('zh-TW')}`
@@ -258,13 +302,23 @@ function addToCart(item) {
   cartMessage.value = `已將「${item.name}」加入購物車！`
 }
 
+function changeQuantity(index, delta) {
+  const item = cart.value[index]
+  if (!item) return
+  item.quantity = Math.max(1, item.quantity + delta)
+  orderSummary.value = null
+  cartMessage.value = `「${item.name}」目前 ${item.quantity} 份。`
+}
+
 function removeFromCart(index) {
   cart.value.splice(index, 1)
+  orderSummary.value = null
   cartMessage.value = '已移除餐點。'
 }
 
 function clearCart() {
   cart.value = []
+  orderSummary.value = null
   cartMessage.value = '購物車已清空。'
 }
 
@@ -273,18 +327,21 @@ function checkout() {
     cartMessage.value = '請先選擇至少一項餐點。'
     return
   }
+  if (!orderName.value.trim() || !orderPhone.value.trim() || !orderMethod.value || !orderTime.value) {
+    cartMessage.value = '請填寫姓名、聯絡電話、取餐方式與希望時間，再確認訂購內容。'
+    return
+  }
 
-  const details = cart.value
-    .map(item =>
-      `${item.name} × ${item.quantity}：${formatPrice(item.price * item.quantity)}`
-    )
-    .join('\n')
-
-  alert(
-    `訂購內容：\n${details}\n\n` +
-    `總金額：${formatPrice(totalPrice.value)}\n\n` +
-    '這是前端示範，尚未真正建立或送出訂單。'
-  )
+  orderSummary.value = {
+    items: cart.value.map(item => ({ ...item })),
+    total: totalPrice.value,
+    name: orderName.value.trim(),
+    phone: orderPhone.value.trim(),
+    method: orderMethod.value,
+    time: orderTime.value,
+    note: orderNote.value.trim()
+  }
+  cartMessage.value = '已整理訂購內容。請注意：目前尚未真正送出訂單。'
 }
 
 // =====================================
@@ -362,197 +419,82 @@ function submitContact() {
 }
 
 // =====================================
-// 5. LM Studio AI 點餐助理
+// 5. AI 點餐助理（依網站菜單在本機推薦）
 // =====================================
-
-const LM_STUDIO_URL = 'http://localhost:1234/v1'
-
-// 如果 LM Studio 設定了 API Token，填在這裡
-const LM_STUDIO_API_KEY = ''
-
-const FALLBACK_ANSWER =
-  '目前幸福食光網站資料不足，請聯繫業主確認。'
+// 公開網站不連到訪客自己的 localhost；推薦只使用上方菜單與營業資訊，
+// 不編造地址、電話、付款、外送、過敏原等未提供資料。
+const FALLBACK_ANSWER = '目前幸福食光網站資料不足，請聯繫業主確認。待我補充的資料包含地址、電話、付款與外送方式、過敏原。'
 
 const aiInput = ref('')
 const aiBusy = ref(false)
-const aiStatus = ref('')
+const aiStatus = ref('可輸入預算、分類或想吃的口味，例如「200 元以內的主餐」。')
 const aiChatBox = ref(null)
+const aiRecommendations = ref([])
 
 const aiMessages = ref([
   {
     type: 'assistant-message',
-    text: 'AI：你好！我是幸福食光 AI 助理，可以幫你查詢網站上提供的餐點、價格及營業資訊。'
+    text: 'AI：你好！我是幸福食光 AI 助理，可以依本網站菜單幫你找餐點與價格，也可以查詢營業時間。'
   }
 ])
 
-let aiHistory = []
-
-function buildKnowledgeContext() {
-  const menuText = menuItems
-    .map(item =>
-      `- ${item.title}：NT$ ${item.price}；介紹：${item.content}`
-    )
-    .join('\n')
-
-  const infoText = infoItems
-    .map(item =>
-      `- ${item.title}：${item.content.replace(/\n/g, '；')}`
-    )
-    .join('\n')
-
-  return `
-【幸福食光網站目前提供的資料】
-
-餐廳介紹：
-${aboutText}
-
-菜單：
-${menuText}
-
-營業資訊：
-${infoText}
-
-【回答限制】
-1. 只能把上述資料當作幸福食光餐廳的事實依據。
-2. 不得自行增加菜色、價格、折扣、食材、過敏原、地址、電話、付款方式、外送方式或訂位規則。
-3. 若顧客詢問的內容在資料中沒有明確答案，必須直接回答：「${FALLBACK_ANSWER}」
-4. 餐廳地址尚未設定時，不可把提示文字當成實際地址。
-5. 可以根據已知菜單價格計算預算組合，必須正確列出餐點及總額。
-6. 不可聲稱已完成訂餐、付款、訂位或送出訂單。
-7. 使用繁體中文，親切、簡潔回答。
-`
-}
-
-function getHeaders(includeJson = false) {
-  const headers = {}
-
-  if (includeJson) {
-    headers['Content-Type'] = 'application/json'
-  }
-
-  if (LM_STUDIO_API_KEY) {
-    headers.Authorization = `Bearer ${LM_STUDIO_API_KEY}`
-  }
-
-  return headers
-}
-
-async function getLMStudioModel() {
-  const response = await fetch(
-    `${LM_STUDIO_URL}/models`,
-    { headers: getHeaders() }
-  )
-
-  if (!response.ok) {
-    throw new Error('無法取得模型，請檢查 LM Studio API 設定。')
-  }
-
-  const data = await response.json()
-
-  if (!data.data || data.data.length === 0) {
-    throw new Error('LM Studio 尚未載入模型。')
-  }
-
-  return data.data[0].id
-}
-
 async function scrollChatToBottom() {
   await nextTick()
+  if (aiChatBox.value) aiChatBox.value.scrollTop = aiChatBox.value.scrollHeight
+}
 
-  if (aiChatBox.value) {
-    aiChatBox.value.scrollTop =
-      aiChatBox.value.scrollHeight
+function recommendFromMenu(question) {
+  const budgetMatch = question.match(/(\d+)\s*元/)
+  const budget = budgetMatch ? Number(budgetMatch[1]) : null
+  const category = menuCategories.slice(1).find(name => question.includes(name))
+  const keywords = ['披薩', '拉麵', '沙拉', '漢堡', '義大利麵', '雞腿', '檸檬', '蜜桃', '咖啡', '拿鐵', '抹茶', '草莓', '巧克力', '起司', '藍莓', '布丁', '冰淇淋', '可麗露', '甜', '清爽', '濃郁']
+    .filter(word => question.includes(word))
+
+  let results = menuItems.filter(item => {
+    if (budget !== null && item.price > budget) return false
+    if (category && item.category !== category) return false
+    if (keywords.length && !keywords.some(word =>
+      `${item.title} ${item.content}`.includes(word))) return false
+    return true
+  })
+
+  if (!results.length && budget !== null) {
+    results = menuItems.filter(item => item.price <= budget)
   }
+  return results
+    .slice()
+    .sort((a, b) => a.price - b.price)
+    .slice(0, 4)
 }
 
 async function sendAIMessage() {
   const question = aiInput.value.trim()
-
   if (!question || aiBusy.value) return
 
   aiBusy.value = true
-  aiStatus.value = '幸福食光 AI 正在查詢網站資料…'
-
-  aiMessages.value.push({
-    type: 'user-message',
-    text: `你：${question}`
-  })
-
+  aiMessages.value.push({ type: 'user-message', text: `你：${question}` })
   aiInput.value = ''
+  aiRecommendations.value = []
 
-  const loadingMessage = {
-    type: 'assistant-message',
-    text: 'AI：正在整理網站資料…'
+  const unknownTopics = ['地址', '電話', '付款', '外送', '運費', '過敏', '訂位', '停車']
+  let answer
+
+  if (unknownTopics.some(topic => question.includes(topic))) {
+    answer = FALLBACK_ANSWER
+  } else if (question.includes('營業') || question.includes('幾點') || question.includes('公休')) {
+    answer = '營業時間是星期二至星期日上午 11:00－晚上 21:00，最後點餐 20:30；每星期一公休，特殊節日營業時間將另行公告。'
+  } else {
+    const results = recommendFromMenu(question)
+    aiRecommendations.value = results
+    answer = results.length
+      ? `依網站菜單找到 ${results.length} 項：${results.map(item => `${item.title} ${formatPrice(item.price)}`).join('、')}。可以直接按下方按鈕加入購物車。`
+      : '依目前菜單找不到符合的餐點，可以換個預算、分類或口味再試一次。'
   }
 
-  aiMessages.value.push(loadingMessage)
+  aiMessages.value.push({ type: 'assistant-message', text: `AI：${answer}` })
+  aiStatus.value = '推薦只依本網站菜單；按下加入購物車後，仍需到購物車確認訂購內容。'
+  aiBusy.value = false
   await scrollChatToBottom()
-
-  try {
-    const model = await getLMStudioModel()
-
-    const response = await fetch(
-      `${LM_STUDIO_URL}/chat/completions`,
-      {
-        method: 'POST',
-        headers: getHeaders(true),
-        body: JSON.stringify({
-          model,
-          messages: [
-            {
-              role: 'system',
-              content:
-                '你是幸福食光餐廳的官方 AI 客服與點餐助理。\n' +
-                buildKnowledgeContext()
-            },
-            ...aiHistory,
-            {
-              role: 'user',
-              content: question
-            }
-          ],
-          temperature: 0.1,
-          max_tokens: 800,
-          stream: false
-        })
-      }
-    )
-
-    const data = await response.json()
-
-    if (!response.ok) {
-      throw new Error(
-        data.error?.message || 'LM Studio 回應錯誤。'
-      )
-    }
-
-    const answer =
-      data.choices?.[0]?.message?.content?.trim()
-
-    if (!answer) {
-      throw new Error('AI 沒有產生回答。')
-    }
-
-    loadingMessage.text = `AI：${answer}`
-
-    aiHistory.push(
-      { role: 'user', content: question },
-      { role: 'assistant', content: answer }
-    )
-
-    aiHistory = aiHistory.slice(-10)
-
-    aiStatus.value = '幸福食光 AI 已準備好繼續服務！'
-  } catch (error) {
-    loadingMessage.text =
-      `AI 連線失敗：${error.message}`
-
-    aiStatus.value =
-      '請確認 LM Studio 已啟動、模型已載入，且 Local Server 已開啟。'
-  } finally {
-    aiBusy.value = false
-    await scrollChatToBottom()
-  }
 }
 </script>
 
@@ -568,8 +510,9 @@ async function sendAIMessage() {
         <a href="#holiday-checker">今天放不放假</a>
         <a href="#restaurant-world">3D 餐廳世界</a>
         <a href="#menu">美味菜單</a>
-        <a href="#cart">購物車</a>
+        <a href="#cart">購物車 <span v-if="cartCount" class="cart-badge" :aria-label="`購物車共 ${cartCount} 份`">{{ cartCount }}</span></a>
         <a href="#info">營業資訊</a>
+        <a href="#location">定位導航</a>
         <a href="#contact">聯絡我們</a>
       </nav>
     </header>
@@ -631,9 +574,13 @@ async function sendAIMessage() {
           <h1>幸福食光餐廳</h1>
 
           <p>每一口美味，都是幸福的開始。</p>
+          <p class="hero-menu-summary">主餐・飲料・蛋糕・甜點</p>
+          <p class="hero-business-status">
+            {{ businessStatus }}｜週二至週日 11:00–21:00
+          </p>
 
-          <a href="#menu" class="btn">
-            看看美味菜單
+          <a href="#menu" class="btn hero-cta">
+            看看美味菜單並訂購
           </a>
         </div>
       </section>
@@ -675,8 +622,29 @@ async function sendAIMessage() {
             </span>
           </button>
         </div>
+        <div class="menu-tools">
+          <label>
+            搜尋餐點
+            <input v-model="menuSearch" type="search" placeholder="例如：草莓、咖啡、拉麵">
+          </label>
+          <label>
+            價格上限（NT$）
+            <input v-model="menuMaxPrice" type="number" min="0" inputmode="numeric" placeholder="例如：200">
+          </label>
+          <button type="button" class="btn btn-secondary menu-clear" @click="clearMenuFilters">
+            清除篩選
+          </button>
+          <a href="#ai-assistant" class="btn menu-ai-link">不知道吃什麼？問 AI 助理</a>
+        </div>
+        <p class="menu-note">
+          餐點圖片僅供參考。份量、辣度、加料與過敏原資料：待我補充；如有飲食限制，請先向店家確認。
+          素食／辣度／過敏原篩選會在資料補齊後啟用。
+        </p>
         <p class="menu-results" aria-live="polite">
           {{ selectedCategory === '全部' ? '完整菜單' : selectedCategory }}・共 {{ filteredMenuItems.length }} 項
+        </p>
+        <p v-if="filteredMenuItems.length === 0" class="menu-empty">
+          找不到符合的餐點，請調整搜尋、分類或價格上限。
         </p>
         <div class="menu-container">
           <MenuCard
@@ -712,7 +680,13 @@ async function sendAIMessage() {
               :key="`${item.name}-${item.price}`"
             >
               <span class="cart-item-name">
-                {{ item.name }} × {{ item.quantity }}
+                {{ item.name }}
+              </span>
+
+              <span class="quantity-controls" :aria-label="`${item.name}數量`">
+                <button type="button" :aria-label="`減少一份${item.name}`" :disabled="item.quantity <= 1" @click="changeQuantity(index, -1)">－</button>
+                <strong>{{ item.quantity }}</strong>
+                <button type="button" :aria-label="`增加一份${item.name}`" @click="changeQuantity(index, 1)">＋</button>
               </span>
 
               <span class="cart-item-price">
@@ -736,22 +710,69 @@ async function sendAIMessage() {
             </span>
           </div>
 
-          <div class="cart-actions">
-            <button
-              type="button"
-              class="btn btn-secondary"
-              @click="clearCart"
-            >
-              清空購物車
-            </button>
+          <form class="order-form" @submit.prevent="checkout">
+            <h3>訂購資料</h3>
+            <p class="order-note">
+              請先填寫以下資料並確認內容。付款方式、是否提供外送、運費與最低消費：待我補充。
+              目前按下確認只會整理訂購內容，尚未真正送出訂單，也不會完成付款。
+            </p>
+            <label>
+              姓名
+              <input v-model="orderName" type="text" autocomplete="name" placeholder="請輸入姓名">
+            </label>
+            <label>
+              聯絡電話
+              <input v-model="orderPhone" type="tel" autocomplete="tel" placeholder="請輸入聯絡電話">
+            </label>
+            <label>
+              取餐方式
+              <select v-model="orderMethod">
+                <option value="">請選擇（提供方式待我補充）</option>
+                <option value="到店取餐">到店取餐</option>
+                <option value="外送（待我補充是否提供）">外送（待我補充是否提供）</option>
+              </select>
+            </label>
+            <label>
+              希望取餐／送達時間
+              <input v-model="orderTime" type="datetime-local">
+            </label>
+            <label class="order-note-field">
+              備註
+              <textarea v-model="orderNote" rows="3" placeholder="例如：不要辣、餐具需求（店家是否能配合待我補充）"></textarea>
+            </label>
+            <div class="cart-actions">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                :disabled="cart.length === 0"
+                @click="clearCart"
+              >
+                清空購物車
+              </button>
+              <button
+                type="submit"
+                class="btn"
+                :disabled="cart.length === 0"
+              >
+                確認訂購內容
+              </button>
+            </div>
+          </form>
 
-            <button
-              type="button"
-              class="btn"
-              @click="checkout"
-            >
-              確認訂購
-            </button>
+          <div v-if="orderSummary" class="order-summary" aria-live="polite">
+            <h3>已整理的訂購內容</h3>
+            <ul>
+              <li v-for="item in orderSummary.items" :key="`${item.name}-${item.price}`">
+                {{ item.name }} × {{ item.quantity }}：{{ formatPrice(item.price * item.quantity) }}
+              </li>
+            </ul>
+            <p>總金額：<strong>{{ formatPrice(orderSummary.total) }}</strong></p>
+            <p>{{ orderSummary.name }}・{{ orderSummary.phone }}</p>
+            <p>{{ orderSummary.method }}・{{ orderSummary.time.replace('T', ' ') }}</p>
+            <p v-if="orderSummary.note">備註：{{ orderSummary.note }}</p>
+            <p class="order-warning">
+              這份內容尚未送到店家。正式送單與付款方式：待我補充。
+            </p>
           </div>
 
           <p class="message" aria-live="polite">
@@ -774,6 +795,7 @@ async function sendAIMessage() {
             :content="info.content"
           />
         </div>
+        <LocationPanel />
       </SectionLayout>
       
 
@@ -782,7 +804,7 @@ async function sendAIMessage() {
         section-id="contact"
         extra-class="contact-section"
         title="聯絡我們"
-        content="有任何問題或建議，歡迎填寫以下表單。"
+        content="有任何問題或建議，歡迎填寫以下表單。按下寄送後會開啟 Gmail 寄信頁面，需要再確認並按下寄送；你填的資料只用於回覆這次留言，回覆時間待我補充。"
       >
         <form
           id="contact-form"
@@ -848,7 +870,8 @@ async function sendAIMessage() {
         <h2>🤖 幸福食光 AI 點餐助理</h2>
 
         <p>
-          不知道吃什麼嗎？讓 AI 根據本網站的菜單與營業資訊幫你推薦！
+          不知道吃什麼嗎？AI 助理只根據本網站菜單與營業資訊推薦，不會編造未提供的地址、電話、付款或外送方式。
+          推薦餐點可直接加入購物車，但不會自動送出訂單。
         </p>
 
         <div
@@ -865,10 +888,25 @@ async function sendAIMessage() {
           </p>
         </div>
 
+        <div v-if="aiRecommendations.length" class="ai-recommendations">
+          <article v-for="item in aiRecommendations" :key="item.title">
+            <strong>{{ item.title }}</strong>
+            <span>{{ item.category }}・{{ formatPrice(item.price) }}</span>
+            <button
+              type="button"
+              class="btn"
+              @click="addToCart({ name: item.title, price: item.price })"
+            >
+              加入購物車
+            </button>
+          </article>
+        </div>
+
         <form
           id="ai-chat-form"
           @submit.prevent="sendAIMessage"
         >
+          <label class="sr-only" for="ai-user-input">詢問 AI 點餐助理</label>
           <input
             id="ai-user-input"
             v-model="aiInput"

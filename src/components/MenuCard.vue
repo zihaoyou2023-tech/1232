@@ -51,6 +51,11 @@ function handleImageError(event) {
       <h3>{{ title }}</h3>
       <p>{{ content }}</p>
 
+      <p class="menu-card-details">
+        份量、辣度、加料、過敏原：待我補充<br>
+        圖片僅供參考
+      </p>
+
       <span class="price">
         NT$ {{ price.toLocaleString('zh-TW') }}
       </span>
