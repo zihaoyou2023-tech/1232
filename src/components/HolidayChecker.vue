@@ -32,8 +32,15 @@
       資料載入中...
     </p>
 
-    <p v-if="error" class="error">
-      {{ error }}
+    <p v-if="error" class="error" role="alert">
+      假日資料暫時載入失敗，請稍後再試；這不影響看菜單與訂購。
+      <button type="button" class="retry-button" @click="init">重新載入</button>
+    </p>
+
+    <p class="holiday-note">
+      上班／放假不等於餐廳營業狀態。餐廳週一公休，實際營業時間請看
+      <a href="#info">營業資訊</a>，或直接
+      <a href="#menu">看菜單訂購</a>。
     </p>
 
     <div v-if="queryResult" class="query-result">
@@ -379,9 +386,47 @@ onMounted(init)
   color: #3679d8;
 }
 
+.holiday-note {
+  margin: 18px auto 0;
+  max-width: 620px;
+  color: #62584e;
+  text-align: center;
+}
+.holiday-note a {
+  color: #244b38;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.retry-button {
+  display: block;
+  min-height: 44px;
+  margin: 10px auto 0;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #244b38;
+  font-weight: 700;
+}
 @media (max-width: 480px) {
   .holiday-container {
+    margin: 24px 12px;
     padding: 20px 14px;
+  }
+  .search-area {
+    flex-direction: column;
+  }
+  .search-area input,
+  .search-area button {
+    width: 100%;
+    min-height: 48px;
+  }
+  .holiday-list li {
+    align-items: flex-start;
+  }
+  .countdown {
+    white-space: normal;
+    text-align: right;
   }
 }
 </style>

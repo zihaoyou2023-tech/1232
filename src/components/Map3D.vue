@@ -1863,7 +1863,8 @@ function animate(time = 0) {
     }
   }
   renderer.render(scene, camera)
-  if (mapInViewport) animationFrame = requestAnimationFrame(animate)
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  if (mapInViewport && !reduceMotion) animationFrame = requestAnimationFrame(animate)
 }
 function activateResident(person) {
   if (!person) return
@@ -1945,6 +1946,9 @@ function onPointerMove(event) {
   setHoveredPoi(poi)
   renderer.domElement.style.cursor = resident || poi ? 'pointer' : 'grab'
 }
+function reloadPage() {
+  window.location.reload()
+}
 function resetView() {
   if (!camera || !controls) return
   cameraFlight = null
@@ -1974,7 +1978,7 @@ onMounted(() => {
     }, 30000)
     startAnimationLoop()
   } catch (error) {
-    sceneError.value = `3D 場景載入遇到問題：${error.message}`
+    sceneError.value = '3D 特效暫時無法載入，你仍可直接看菜單與訂購。'
   }
 })
 onBeforeUnmount(() => {
@@ -2009,6 +2013,11 @@ onBeforeUnmount(() => {
       <p class="map-eyebrow">HAPPY FOOD · CITY BLOCK</p>
       <h2>走進幸福食光城市街區</h2>
       <p class="section-description">以幸福食光餐廳為城市核心，切換早上、中午或晚上的人流與光線；居民從家門出發，步行或開車前往街區。</p>
+      <p class="map-order-shortcut">
+        想先訂餐不用等特效載入：
+        <a href="#menu">直接看菜單</a>
+        <a href="#cart">前往購物車</a>
+      </p>
     </div>
     <div class="map-shell">
       <div ref="canvasHost" class="map-canvas"></div>
@@ -2101,7 +2110,13 @@ onBeforeUnmount(() => {
         </div>
       </aside>
       <div v-if="!sceneReady && !sceneError" class="map-loading">正在打造幸福食光的小鎮場景…</div>
-      <div v-if="sceneError" class="map-error">{{ sceneError }}</div>
+      <div v-if="sceneError" class="map-error" role="alert">
+        <p>{{ sceneError }}</p>
+        <p>
+          <a href="#menu">直接看菜單</a>
+          <button type="button" @click="reloadPage">重新載入頁面</button>
+        </p>
+      </div>
     </div>
     <div class="world-explorer" aria-label="幸福食光小鎮探索">
       <button v-for="place in places" :key="place.id" type="button" class="world-place" :class="{ active: activePlace === place.id }" @click="activePlace = place.id">
