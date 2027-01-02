@@ -5,7 +5,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import MenuCard from './components/MenuCard.vue'
 import InfoCard from './components/InfoCard.vue'
 import SectionLayout from './components/SectionLayout.vue'
-import Map3D from './components/Map3D.vue'
+import Game3D from './components/Game3D.vue'
 import HolidayChecker from './components/HolidayChecker.vue'
 import LocationPanel from './components/LocationPanel.vue'
 
@@ -91,6 +91,27 @@ const menuItems = [
   }
 ]
 
+
+// 畫面切換：home 首頁 / game 3D 互動小鎮（只從導覽列進入，首頁往下滑不再出現 3D 區塊）
+const view = ref('home')
+async function goHomeSection(event, id) {
+  if (view.value !== 'home') {
+    event.preventDefault()
+    view.value = 'home'
+    await nextTick()
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
+}
+function openGame(event) {
+  event.preventDefault()
+  view.value = 'game'
+  window.scrollTo({ top: 0 })
+}
+async function backHome() {
+  view.value = 'home'
+  await nextTick()
+  window.scrollTo({ top: 0 })
+}
 
 const menuCategories = ['全部', '主餐', '飲料', '蛋糕', '甜點']
 const selectedCategory = ref('全部')
@@ -505,19 +526,22 @@ async function sendAIMessage() {
       <div class="logo">幸福食光餐廳</div>
 
       <nav>
-        <a href="#home">首頁</a>
-        <a href="#about">關於我們</a>
-        <a href="#holiday-checker">今天放不放假</a>
-        <a href="#restaurant-world">3D 餐廳世界</a>
-        <a href="#menu">美味菜單</a>
-        <a href="#cart">購物車 <span v-if="cartCount" class="cart-badge" :aria-label="`購物車共 ${cartCount} 份`">{{ cartCount }}</span></a>
-        <a href="#info">營業資訊</a>
-        <a href="#location">定位導航</a>
-        <a href="#contact">聯絡我們</a>
+        <a href="#home" @click="goHomeSection($event, 'home')">首頁</a>
+        <a href="#about" @click="goHomeSection($event, 'about')">關於我們</a>
+        <a href="#holiday-checker" @click="goHomeSection($event, 'holiday-checker')">今天放不放假</a>
+        <a href="#game" :aria-current="view === 'game' ? 'page' : undefined" @click="openGame"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M7 8h10a5 5 0 0 1 5 5v1a3.4 3.4 0 0 1-6 2.2L14.6 15H9.4L8 16.2A3.4 3.4 0 0 1 2 14v-1a5 5 0 0 1 5-5z"/><path d="M7.6 11v3.4M5.9 12.7h3.4M16.4 11.2h.01M18.2 13.4h.01"/></svg> 3D 互動小鎮</a>
+        <a href="#menu" @click="goHomeSection($event, 'menu')">美味菜單</a>
+        <a href="#cart" @click="goHomeSection($event, 'cart')">購物車 <span v-if="cartCount" class="cart-badge" :aria-label="`購物車共 ${cartCount} 份`">{{ cartCount }}</span></a>
+        <a href="#info" @click="goHomeSection($event, 'info')">營業資訊</a>
+        <a href="#location" @click="goHomeSection($event, 'location')">定位導航</a>
+        <a href="#contact" @click="goHomeSection($event, 'contact')">聯絡我們</a>
       </nav>
     </header>
 
     <main class="page-scroll-content">
+      <!-- 3D 互動小鎮：只從上方導覽列進入 -->
+      <Game3D v-if="view === 'game'" :menu="menuItems" @back="backHome" />
+      <template v-else>
       <!-- 首頁 -->
       <section
         id="home"
@@ -595,9 +619,6 @@ async function sendAIMessage() {
       >
         <p>{{ aboutText }}</p>
       </SectionLayout>
-
-      <!-- 幸福食光餐廳中心式 3D 主題場景 -->
-      <Map3D :menu="menuItems" />
 
       <!-- 美味菜單 -->
       <SectionLayout
@@ -929,6 +950,7 @@ async function sendAIMessage() {
           {{ aiStatus }}
         </p>
       </section>
+      </template>
     </main>
 
     <!-- 頁尾 -->
