@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 // 餐廳實際位置：待我補充。依網站主人同意，先用明確標示的示意座標展示功能；
 // 這不是餐廳實際位置，正式使用前必須換成實際地址與經緯度。
@@ -15,6 +15,61 @@ const locating = ref(false)
 const travelMode = ref('driving')
 const userLocation = ref(null)
 const locationMessage = ref('按下按鈕後，瀏覽器才會詢問是否允許定位。')
+const routeInfo = ref(null)
+const routeLoading = ref(false)
+const routeError = ref('')
+
+const travelModeLabel = computed(() => ({
+  driving: '開車',
+  walking: '步行',
+  transit: '大眾運輸',
+  bicycling: '騎自行車'
+}[travelMode.value]))
+
+const routeDurationText = computed(() => {
+  if (!routeInfo.value) return ''
+  const minutes = Math.max(1, Math.round(routeInfo.value.durationSeconds / 60))
+  if (minutes < 60) return `約 ${minutes} 分鐘`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest ? `約 ${hours} 小時 ${rest} 分鐘` : `約 ${hours} 小時`
+})
+
+async function loadRouteEstimate() {
+  routeInfo.value = null
+  routeError.value = ''
+  if (!userLocation.value) return
+  if (travelMode.value === 'transit') return
+
+  const services = {
+    driving: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+    walking: 'https://routing.openstreetmap.de/routed-foot/route/v1/driving',
+    bicycling: 'https://routing.openstreetmap.de/routed-bike/route/v1/driving'
+  }
+  const service = services[travelMode.value]
+  if (!service) return
+
+  routeLoading.value = true
+  try {
+    const from = `${userLocation.value.lng},${userLocation.value.lat}`
+    const to = `${restaurantLocation.lng},${restaurantLocation.lat}`
+    const response = await fetch(`${service}/${from};${to}?overview=false&steps=false`)
+    if (!response.ok) throw new Error('route failed')
+    const data = await response.json()
+    const route = data.routes?.[0]
+    if (!route) throw new Error('no route')
+    routeInfo.value = {
+      durationSeconds: route.duration,
+      distanceKm: route.distance / 1000
+    }
+  } catch {
+    routeError.value = '暫時算不出預估時間，請按導航按鈕到地圖查看。'
+  } finally {
+    routeLoading.value = false
+  }
+}
+
+watch([userLocation, travelMode], loadRouteEstimate)
 
 const distanceKm = computed(() => {
   if (!userLocation.value || !restaurantLocation) return null
@@ -91,8 +146,8 @@ function locateUser() {
         餐廳實際地址與座標：<strong>待我補充</strong>。補上後，這裡會顯示你與餐廳的距離，並提供導航按鈕。
       </p>
       <p class="location-privacy">
-        定位只會在你按下按鈕並同意後啟用；位置只在本頁顯示與計算距離，本站不會儲存或上傳。
-        若你點開外部地圖連結，座標會傳給該地圖服務。
+        定位只會在你按下按鈕並同意後啟用；本站不會儲存你的位置。
+        計算預估時間時，你的座標會傳給 OpenStreetMap 路線服務；點開外部地圖連結時，座標也會傳給該地圖服務。
       </p>
     </div>
 
@@ -145,10 +200,22 @@ function locateUser() {
       </div>
       <div>
         <dt>{{ restaurantLocation?.isDemo ? '與示意位置距離' : '與餐廳距離' }}</dt>
-        <dd v-if="distanceKm !== null">直線約 {{ distanceKm.toFixed(1) }} 公里</dd>
+        <dd v-if="routeInfo">路線約 {{ routeInfo.distanceKm.toFixed(1) }} 公里</dd>
+        <dd v-else-if="distanceKm !== null">直線約 {{ distanceKm.toFixed(1) }} 公里</dd>
         <dd v-else>待我補充餐廳位置</dd>
       </div>
+      <div>
+        <dt>{{ travelModeLabel }}預估時間</dt>
+        <dd v-if="routeLoading">計算中…</dd>
+        <dd v-else-if="routeInfo">{{ routeDurationText }}</dd>
+        <dd v-else-if="travelMode === 'transit'">按導航按鈕到地圖查看班次與時間</dd>
+        <dd v-else>{{ routeError || '計算中…' }}</dd>
+      </div>
     </dl>
+    <p v-if="userLocation" class="location-note">
+      預估時間依路線距離計算，不含即時路況、等車與停車時間；實際時間以導航地圖為準。
+      <span v-if="restaurantLocation?.isDemo">目前終點是示意位置，不是餐廳實際位置。</span>
+    </p>
   </div>
 </template>
 
@@ -191,9 +258,10 @@ function locateUser() {
   border-radius: 10px; background: #fff; color: var(--text);
 }
 .location-message { margin-top: 16px; color: #397345; }
+.location-note { margin-top: 12px; color: var(--muted); font-size: 14px; }
 .location-result {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-top: 18px;
 }
